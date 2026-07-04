@@ -19,6 +19,7 @@ import "./TicketsPage.css"; // Add specific ticket colors
 import "./CustomersPage.css"; // Important: ensure we can pull "cust-dark-card" definitions
 
 import apiClient from "../api/apiClient";
+import { useAuth } from "../contexts/AuthContext";
 
 const formatDateTime = (isoString) => {
   const d = new Date(isoString);
@@ -33,6 +34,7 @@ const TYPES = ["Complaint", "Order Issue", "Billing", "Technical", "Inquiry"];
 const STATUSES = ["In Progress", "Resolved", "Escalated"];
 
 const TicketsPage = () => {
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -64,10 +66,11 @@ const TicketsPage = () => {
     const fetchTickets = async () => {
       setIsLoading(true);
       try {
-        // Attempt to fetch all tickets
-        const response = await apiClient.get('/api/Ticket');
+        const bizId = currentUser?.businessId;
+        const url = bizId ? `/api/Ticket/business/${bizId}` : '/api/Ticket';
+        const response = await apiClient.get(url);
         const data = response.data || [];
-        
+
         // Map backend properties to the UI's expected structure if they differ
         const mappedTickets = data.map(t => {
           let st = t.status || "In Progress";
@@ -81,7 +84,10 @@ const TicketsPage = () => {
             customerName: t.customer?.name || t.customerName || "Unknown Customer",
             priority: t.priorityLevel || t.priority || "Medium",
             status: st,
-            createdAt: t.createdAt || new Date().toISOString()
+            createdAt: t.createdAt || new Date().toISOString(),
+            // Backend doesn't track a dedicated UpdatedAt timestamp; closedAt is the most
+            // recent real state change we have, falling back to createdAt for open tickets.
+            updatedAt: t.updatedAt || t.closedAt || t.createdAt || new Date().toISOString()
           };
         });
         

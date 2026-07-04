@@ -19,6 +19,7 @@ import "./LogsPage.css";
 import "./CustomersPage.css"; // Important: ensure we can pull "cust-dark-card" definitions
 
 import apiClient from "../api/apiClient";
+import { useAuth } from "../contexts/AuthContext";
 
 
 const STATUSES = ["Resolved", "Active", "Escalated"];
@@ -26,6 +27,7 @@ const CHANNELS = ["Calls", "WhatsApp", "Social Media", "Other"];
 const SENTIMENTS = ["Satisfied", "Neutral", "Angry"];
 
 const LogsPage = () => {
+  const { currentUser } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [showFilter, setShowFilter] = useState(false);
@@ -56,27 +58,43 @@ const LogsPage = () => {
     const fetchInteractions = async () => {
       setIsLoading(true);
       try {
-        // Fetch both Interactions and Feedbacks concurrently
-        const [interactionsRes, feedbacksRes] = await Promise.all([
-          apiClient.get('/api/Interaction'),
-          apiClient.get('/api/Feedback').catch(() => ({ data: [] })) // Safe fallback
+        const bizId = currentUser?.businessId;
+        const intUrl = bizId ? `/api/Interaction/business/${bizId}` : '/api/Interaction';
+        const fbUrl = bizId ? `/api/Feedback/business/${bizId}` : '/api/Feedback';
+        const tktUrl = bizId ? `/api/Ticket/business/${bizId}` : '/api/Ticket';
+
+        // Fetch Interactions, Feedbacks, and Tickets concurrently
+        const [interactionsRes, feedbacksRes, ticketsRes] = await Promise.all([
+          apiClient.get(intUrl),
+          apiClient.get(fbUrl).catch(() => ({ data: [] })), // Safe fallback
+          apiClient.get(tktUrl).catch(() => ({ data: [] }))
         ]);
-        
+
         const interactionsData = interactionsRes.data || [];
         const feedbacksData = feedbacksRes.data || [];
-        
-        // Map feedbacks by interactionId for O(1) lookup
-        const feedbackMap = {};
+        const ticketsData = ticketsRes.data || [];
+
+        // Feedback links back to a Ticket (ticketId), and a Ticket links back to the
+        // Interaction it was raised from (interactionId) -- there's no direct Feedback ->
+        // Interaction link. Bridge through the Ticket to map feedback onto interactions.
+        const feedbackByTicket = {};
         feedbacksData.forEach(fb => {
-          if (fb.interactionId) {
-            feedbackMap[fb.interactionId] = fb;
-          }
+          if (fb.ticketId) feedbackByTicket[fb.ticketId] = fb;
         });
-        
+
+        const feedbackByInteraction = {};
+        ticketsData.forEach(t => {
+          // Feedback.ticketId is a foreign key to Ticket.id (the real primary key) --
+          // Ticket.ticketId is a separate, unrelated display field with its own random value.
+          const fb = feedbackByTicket[t.id] || feedbackByTicket[t.ticketId];
+          if (fb && t.interactionId) feedbackByInteraction[t.interactionId] = fb;
+        });
+
         const mappedInteractions = interactionsData.map(t => {
           const id = t.interactionId || t.id;
-          const fb = feedbackMap[id] || {};
-          const score = fb.sentimentScore !== undefined && fb.sentimentScore !== null ? fb.sentimentScore : null;
+          const fb = feedbackByInteraction[id] || {};
+          // Feedback only carries a 1-5 rating; scale it to the /10 display used here.
+          const score = fb.rating ? fb.rating * 2 : null;
           
           // Determine sentiment tag dynamically based on stitched score
           let tag = "Neutral";

@@ -50,7 +50,8 @@ const UI_CHART_COLORS = {
 };
 
 const formatCurrency = (amount) => {
-  return amount >= 1000 ? `$${Math.round(amount / 1000)}k` : `$${amount}`;
+  const num = Number(amount || 0);
+  return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 const CustomTooltip = ({ active, payload, label }) => {

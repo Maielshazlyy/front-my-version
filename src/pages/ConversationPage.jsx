@@ -70,11 +70,32 @@ const ConversationPage = () => {
         if (actualBusinessId) {
           const tktRes = await apiClient.get(`/api/Ticket/business/${actualBusinessId}`).catch(() => ({ data: [] }));
           const allTickets = tktRes.data || [];
-          fetchedTicket = allTickets.find(t => 
-            (t.interactionId || t.InteractionId) === decodedId || 
+          fetchedTicket = allTickets.find(t =>
+            (t.interactionId || t.InteractionId) === decodedId ||
             (t.interactionId || t.InteractionId) === (intData.interactionId || intData.InteractionId || intData.id || intData.Id) ||
             (t.customerId || t.CustomerId) === actualCustomerId
           );
+        }
+
+        // Fetch Related Order
+        let fetchedOrder = null;
+        try {
+          let allOrders = [];
+          if (actualBusinessId) {
+            const ordRes = await apiClient.get(`/api/Order/business/${actualBusinessId}`).catch(() => ({ data: [] }));
+            allOrders = ordRes.data || [];
+          }
+          if (allOrders.length === 0 && actualCustomerId) {
+            const ordRes = await apiClient.get(`/api/Order/customer/${actualCustomerId}`).catch(() => ({ data: [] }));
+            allOrders = ordRes.data || [];
+          }
+          fetchedOrder = allOrders.find(o =>
+            (o.interactionId || o.InteractionId) === decodedId ||
+            (o.interactionId || o.InteractionId) === (intData?.interactionId || intData?.InteractionId || intData?.id || intData?.Id) ||
+            String(o.customerId || o.CustomerId) === String(actualCustomerId)
+          );
+        } catch (e) {
+          console.warn("Failed to fetch related order:", e);
         }
 
         // Map Interaction data
@@ -109,6 +130,15 @@ const ConversationPage = () => {
             assignedTo: fetchedTicket.assignedToUserName || fetchedTicket.assignedToUserId || "Unassigned",
             createdAt: fetchedTicket.createdAt
           } : null,
+          relatedOrder: intData?.relatedOrder || (fetchedOrder ? {
+            orderId: fetchedOrder.orderId || fetchedOrder.id || "ORD-" + Math.floor(1000 + Math.random() * 9000),
+            status: fetchedOrder.status || "Completed",
+            items: fetchedOrder.items && fetchedOrder.items.length > 0 ? fetchedOrder.items.map(i => ({
+              name: i.menuItemName || i.name || "Item",
+              qty: i.quantity || i.qty || 1,
+              price: Number(i.price || i.unitPrice || 0) || (Number(fetchedOrder.totalPrice || fetchedOrder.totalAmount || 0) / (i.quantity || 1))
+            })) : [{ name: "Order Items", qty: 1, price: Number(fetchedOrder.totalPrice || fetchedOrder.totalAmount || 0) }]
+          } : null),
         });
 
         // Map Messages data
