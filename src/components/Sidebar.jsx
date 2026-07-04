@@ -11,19 +11,23 @@ import {
   ChevronRight,
   Users,
   Bot,
+  Building2,
+  CreditCard,
 } from "lucide-react";
 import "./Sidebar.css";
 import logoImg from "../assets/logo.png";
+import { useAuth } from "../contexts/AuthContext";
 
 const Sidebar = () => {
   const [isExpanded, setIsExpanded] = useState(true);
   const location = useLocation();
+  const { currentUser } = useAuth();
 
   const toggleSidebar = () => {
     setIsExpanded(!isExpanded);
   };
 
-  const navItems = [
+  const ownerNavItems = [
     { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
     { icon: TicketPercent, label: "Tickets", path: "/tickets" },
     { icon: ScrollText, label: "Logs", path: "/logs" },
@@ -31,6 +35,15 @@ const Sidebar = () => {
     { icon: Bot, label: "Agent", path: "/agent" },
     { icon: Settings, label: "Settings", path: "/settings" },
   ];
+
+  const adminNavItems = [
+    { icon: LayoutDashboard, label: "Analytics", path: "/admin/dashboard" },
+    { icon: Building2, label: "Businesses", path: "/admin/businesses" },
+    { icon: CreditCard, label: "Subscriptions", path: "/admin/subscriptions" },
+  ];
+
+  const isAdmin = currentUser?.role === "Admin";
+  const navItems = isAdmin ? adminNavItems : ownerNavItems;
 
   return (
     <>
@@ -67,11 +80,7 @@ const Sidebar = () => {
               return (
                 <li key={item.path} className="nav-item">
                   <Link
-                    to={
-                      item.path === "/pricing" || item.path === "/logs" || item.path === "/customers" || item.path === "/tickets" || item.path === "/settings" || item.path === "/reports" || item.path === "/agent"
-                        ? item.path
-                        : "/dashboard"
-                    } // mock links for now except completed pages
+                    to={item.path}
                     className={`nav-link ${isActive ? "active" : ""}`}
                   >
                     <div className="nav-icon-container">

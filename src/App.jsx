@@ -16,6 +16,9 @@ import SettingsPage from "./pages/SettingsPage";
 import ReportsPage from "./pages/ReportsPage";
 import AgentPage from "./pages/AgentPage";
 import CallPage from "./pages/CallPage";
+import AdminDashboardPage from "./pages/AdminDashboardPage";
+import AdminBusinessesPage from "./pages/AdminBusinessesPage";
+import AdminSubscriptionsPage from "./pages/AdminSubscriptionsPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 
@@ -114,6 +117,30 @@ function App() {
           element={
             <ProtectedRoute>
               <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute adminOnly>
+              <AdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/businesses"
+          element={
+            <ProtectedRoute adminOnly>
+              <AdminBusinessesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/subscriptions"
+          element={
+            <ProtectedRoute adminOnly>
+              <AdminSubscriptionsPage />
             </ProtectedRoute>
           }
         />

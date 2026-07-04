@@ -11,7 +11,7 @@ import {
   Ticket,
   Clock,
   CheckCircle,
-  XCircle,
+  Users,
 } from "lucide-react";
 import { startOfDay } from "date-fns";
 import "./LogsPage.css"; // Reuse general logs page layout styles
@@ -30,7 +30,7 @@ const formatDateTime = (isoString) => {
 
 const PRIORITIES = ["Critical", "High", "Medium", "Low"];
 const TYPES = ["Complaint", "Order Issue", "Billing", "Technical", "Inquiry"];
-const STATUSES = ["In Progress", "Resolved", "Failed"];
+const STATUSES = ["In Progress", "Resolved", "Escalated"];
 
 const TicketsPage = () => {
   const navigate = useNavigate();
@@ -73,7 +73,7 @@ const TicketsPage = () => {
           let st = t.status || "In Progress";
           if (st === "InProgress" || st === "Open") st = "In Progress";
           else if (st === "Closed") st = "Resolved";
-          else if (st === "Escalated") st = "Failed";
+          // "Escalated" is left as-is: it means the ticket needs a human, not that it failed.
 
           return {
             ...t,
@@ -149,14 +149,14 @@ const TicketsPage = () => {
     inProgress: statFilteredTickets.filter((t) => t.status === "In Progress")
       .length,
     resolved: statFilteredTickets.filter((t) => t.status === "Resolved").length,
-    failed: statFilteredTickets.filter((t) => t.status === "Failed").length,
+    escalated: statFilteredTickets.filter((t) => t.status === "Escalated").length,
   };
 
   const STAT_CARDS = [
     { label: "Total Tickets", value: stats.total, Icon: Ticket },
     { label: "In Progress", value: stats.inProgress, Icon: Clock },
     { label: "Resolved", value: stats.resolved, Icon: CheckCircle },
-    { label: "Failed", value: stats.failed, Icon: XCircle },
+    { label: "Escalated", value: stats.escalated, Icon: Users },
   ];
 
   const requestSort = (key) => {
@@ -177,7 +177,7 @@ const TicketsPage = () => {
   };
 
   const PRIORITY_WT = { Critical: 4, High: 3, Medium: 2, Low: 1 };
-  const STATUS_WT = { Failed: 3, "In Progress": 2, Resolved: 1 };
+  const STATUS_WT = { Escalated: 3, "In Progress": 2, Resolved: 1 };
 
   const sortedTickets = [...filteredTickets].sort((a, b) => {
     if (!sortConfig.key) return 0;

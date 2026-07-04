@@ -298,6 +298,9 @@ const SettingsPage = () => {
         }
       }
 
+      // Owner Chat no longer needs an "initialize this business" step -- IRIS gets the
+      // business's analytics report automatically whenever one is generated, and gracefully
+      // replies with a low-confidence message until then.
       setIsOnboarding(false);
       window.location.href = "/dashboard"; // Force redirect to dashboard
     } catch (error) {

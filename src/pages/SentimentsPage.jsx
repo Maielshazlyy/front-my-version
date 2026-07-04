@@ -79,16 +79,14 @@ const SentimentsPage = () => {
     const fetchRealSentiments = async () => {
       setLoading(true);
       try {
-        const [sentRes, custRes, interRes] = await Promise.all([
+        const [sentRes, interRes] = await Promise.all([
           currentUser?.businessId ? apiClient.get(`/api/Sentiment/business/${currentUser.businessId}`).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
-          currentUser?.businessId ? apiClient.get(`/api/Customer/business/${currentUser.businessId}`).catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
-          currentUser?.businessId ? apiClient.get(`/api/interactions/business/${currentUser.businessId}`).catch(() => ({ data: [] })) : Promise.resolve({ data: [] })
+          currentUser?.businessId ? apiClient.get(`/api/Interaction/business/${currentUser.businessId}`).catch(() => ({ data: [] })) : Promise.resolve({ data: [] })
         ]);
 
         if (!isMounted) return;
 
         const realSentiments = sentRes.data || [];
-        const customers = custRes.data || [];
         const interactions = interRes.data || [];
 
         if (realSentiments.length > 0) {
@@ -107,14 +105,9 @@ const SentimentsPage = () => {
               score = type === "Satisfied" ? 9.2 : type === "Angry" ? 2.1 : 5.5;
             }
 
-            let custName = item.customerName || item.customer?.fullName || item.customer?.name;
-            if (!custName || custName === "Customer") {
-              if (customers.length > 0) custName = customers[idx % customers.length]?.name || customers[idx % customers.length]?.fullName;
-            }
-            if (!custName || custName === "Customer") {
-              const fallbackNames = ["Ahmed Ali", "Sara Mansour", "Karim Hassan", "Mona Zaki", "Tarek Omar"];
-              custName = fallbackNames[idx % fallbackNames.length];
-            }
+            // Use the customer actually linked to this feedback (via Message -> Interaction -> Customer).
+            // Don't guess from the unrelated customers list -- that misattributes feedback to the wrong person.
+            let custName = item.customerName || item.customer?.fullName || item.customer?.name || "Guest";
 
             return {
               id: item.sentimentId || item.id || `sent-${idx}`,
@@ -139,14 +132,9 @@ const SentimentsPage = () => {
               type = "Neutral";
               score = 5.6;
             }
-            let custName = inter.customerName || inter.customer?.fullName || inter.customer?.name;
-            if (!custName || custName === "Customer") {
-              if (customers.length > 0) custName = customers[idx % customers.length]?.fullName || customers[idx % customers.length]?.name;
-            }
-            if (!custName || custName === "Customer") {
-              const fallbackNames = ["Ahmed Ali", "Sara Mansour", "Karim Hassan", "Mona Zaki"];
-              custName = fallbackNames[idx % fallbackNames.length];
-            }
+            // Use the customer actually linked to this interaction -- don't guess from the
+            // unrelated customers list, that misattributes feedback to the wrong person.
+            let custName = inter.customerName || inter.customer?.fullName || inter.customer?.name || "Guest";
             return {
               id: inter.interactionId || inter.id || `inter-${idx}`,
               customer: custName,

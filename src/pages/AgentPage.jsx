@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Sidebar from "../components/Sidebar";
-import { Paperclip, Smile, Users, Settings, PhoneCall, MessageSquare, Send } from "lucide-react";
+import { Paperclip, Smile, Users, Settings, PhoneCall, MessageSquare, Send, CheckCircle } from "lucide-react";
 import "./AgentPage.css";
 import apiClient from "../api/apiClient";
 import aiLogo from "../assets/logo.png";
@@ -43,6 +43,8 @@ const AgentPage = () => {
   const [modalAction, setModalAction] = useState('chat'); // 'chat' | 'call'
   const [activeInteractionId, setActiveInteractionId] = useState(null);
   const [formError, setFormError] = useState("");
+  const [isChatClosed, setIsChatClosed] = useState(false);
+  const [isEndingChat, setIsEndingChat] = useState(false);
 
   const [isTyping, setIsTyping] = useState(false);
   const chatScrollRef = useRef(null);
@@ -55,6 +57,7 @@ const AgentPage = () => {
 
   const handleSend = async () => {
     if (!message.trim()) return;
+    if (chatMode === 'customer' && isChatClosed) return;
 
     const userText = message.trim();
     setMessage("");
@@ -124,6 +127,32 @@ const AgentPage = () => {
     }
   };
 
+  const handleEndChat = async () => {
+    if (!activeInteractionId || isEndingChat) return;
+
+    setIsEndingChat(true);
+    try {
+      await apiClient.post(`/api/Interaction/${activeInteractionId}/end`, {
+        userId: currentUser?.id,
+      });
+      setIsChatClosed(true);
+      setCustomerMessages(prev => [...prev, {
+        id: Date.now(),
+        sender: 'ai',
+        text: "This conversation has been closed. AI analysis is now running in the background."
+      }]);
+    } catch (error) {
+      console.error("Failed to end chat:", error);
+      setCustomerMessages(prev => [...prev, {
+        id: Date.now(),
+        sender: 'ai',
+        text: "Sorry, we couldn't close this conversation. Please try again."
+      }]);
+    } finally {
+      setIsEndingChat(false);
+    }
+  };
+
   const handleCustomerModalSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
@@ -170,6 +199,8 @@ const AgentPage = () => {
       setShowCustomerModal(false);
       setChatMode('customer');
       setCustomerMessages([]);
+      setActiveInteractionId(null);
+      setIsChatClosed(false);
     } catch (error) {
       console.error("Failed to create customer:", error.response?.data || error);
       
@@ -224,18 +255,21 @@ const AgentPage = () => {
       setCustomerData(customer);
       setShowCustomerModal(false);
       setChatMode('customer');
+      setIsChatClosed(false);
+      setActiveInteractionId(null);
 
       // 2. Fetch interactions
       let oldMessages = [];
       try {
         const interactionsRes = await apiClient.get(`/api/Interaction/customer/${customer.customerId}`);
         const interactions = interactionsRes.data;
-        
+
         if (interactions && interactions.length > 0) {
           // Pick the most recent interaction
           const latestInteraction = interactions[interactions.length - 1];
           setActiveInteractionId(latestInteraction.interactionId);
-          
+          setIsChatClosed(latestInteraction.status === 'Closed' || latestInteraction.isEnded === true);
+
           // Fetch the messages for this interaction
           const messagesRes = await apiClient.get(`/api/Message/interaction/${latestInteraction.interactionId}`);
           const fetchedMessages = messagesRes.data;
@@ -312,12 +346,28 @@ const AgentPage = () => {
                 </button>
               </div>
             ) : (
-              <button 
-                className="agent-btn-outline exit-btn"
-                onClick={() => setChatMode('owner')}
-              >
-                Exit Customer Mode
-              </button>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                {!isChatClosed && activeInteractionId && (
+                  <button
+                    className="agent-btn-outline"
+                    onClick={handleEndChat}
+                    disabled={isEndingChat}
+                    style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <CheckCircle size={16} /> {isEndingChat ? 'Ending...' : 'End Chat'}
+                  </button>
+                )}
+                <button
+                  className="agent-btn-outline exit-btn"
+                  onClick={() => {
+                    setChatMode('owner');
+                    setActiveInteractionId(null);
+                    setIsChatClosed(false);
+                  }}
+                >
+                  Exit Customer Mode
+                </button>
+              </div>
             )}
           </div>
         </header>
@@ -480,8 +530,9 @@ const AgentPage = () => {
               <input
                 type="text"
                 className="agent-input-field"
-                placeholder="Message to IRIS..."
+                placeholder={chatMode === 'customer' && isChatClosed ? "This conversation is closed" : "Message to IRIS..."}
                 value={message}
+                disabled={chatMode === 'customer' && isChatClosed}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleSend();
@@ -489,10 +540,14 @@ const AgentPage = () => {
               />
 
               <div className="agent-input-actions">
-                <button className="agent-icon-btn">
+                <button className="agent-icon-btn" disabled={chatMode === 'customer' && isChatClosed}>
                   <Smile size={20} />
                 </button>
-                <button className="agent-send-btn" onClick={handleSend}>
+                <button
+                  className="agent-send-btn"
+                  onClick={handleSend}
+                  disabled={chatMode === 'customer' && isChatClosed}
+                >
                   Send <Send size={16} className="send-icon" />
                 </button>
               </div>

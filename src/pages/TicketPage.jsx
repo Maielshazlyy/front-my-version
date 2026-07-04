@@ -49,6 +49,9 @@ const TicketPage = () => {
           priority: data.priorityLevel || data.priority || "Medium",
           resolutionNotes: data.resolutionNotes || data.escalationReason || data.description || "",
           assignedTo: data.assignedToUserName || "Unassigned",
+          // Backend doesn't track a dedicated UpdatedAt timestamp; closedAt is the most
+          // recent real state change we have, falling back to createdAt for open tickets.
+          updatedAt: data.updatedAt || data.closedAt || data.createdAt,
         };
         
         setTicket(mappedData);
@@ -77,17 +80,20 @@ const TicketPage = () => {
       });
       
       // Assign the ticket to the current user only if unassigned and not being closed
+      let assignedTo = ticket.assignedTo;
       if (currentUser && ticket.assignedTo === "Unassigned" && ticketStatus !== "Closed") {
          try {
             await apiClient.post(`/api/Ticket/${idToUse}/assign`, {
                ticketId: idToUse,
                userId: currentUser.id || currentUser.userId
             });
+            // Only reflect the assignment in the UI once the backend confirms it.
+            assignedTo = currentUser.fullName || assignedTo;
          } catch (e) {
             console.log("Assignment silently failed or already assigned", e.response?.data);
          }
       }
-      
+
       setShowToast(true);
       setTimeout(() => setShowToast(false), 3000);
 
@@ -96,7 +102,7 @@ const TicketPage = () => {
         ...ticket,
         status: ticketStatus,
         resolutionNotes: noteContent,
-        assignedTo: currentUser?.fullName || ticket.assignedTo,
+        assignedTo,
         updatedAt: new Date().toISOString(),
       };
       

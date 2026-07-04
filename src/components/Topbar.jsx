@@ -206,7 +206,9 @@ const Topbar = ({
             <div className="user-avatar">{initials}</div>
             <div className="user-info">
               <span className="user-name">{displayName}</span>
-              <span className="user-role">Workspace Owner</span>
+              <span className="user-role">
+                {currentUser?.role === "Admin" ? "System Administrator" : "Workspace Owner"}
+              </span>
             </div>
           </div>
           <button className="logout-btn" onClick={handleLogoutClick}>
